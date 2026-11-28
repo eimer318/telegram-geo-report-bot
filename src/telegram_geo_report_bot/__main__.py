@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import getpass
 import logging
 import sys
 import time
@@ -20,6 +19,7 @@ from .channel_publish import (
 from .config import ConfigurationError, load_settings
 from .operation_lock import OperationLockedError
 from .services import build_services
+from .terminal_input import read_secret
 from .umap.client import UMapClient, UMapError, UMapNetworkError
 from .umap.session_store import UMapCredentials, UMapSessionError, save_session
 from .umap.sync import UMapSyncError, check_connection, synchronize
@@ -128,9 +128,12 @@ def _umap_summary(result) -> str:
 
 def _read_umap_cookie(name: str) -> str:
     while True:
-        value = getpass.getpass(f"uMap-Cookie {name}: ").strip()
+        value = read_secret(f"uMap-Cookie {name}: ").strip()
         if not value:
             print(f"Keine Eingabe für {name} erkannt. Bitte erneut einfügen und Enter drücken.")
+            continue
+        if not all(char.isprintable() and not char.isspace() for char in value):
+            print("Einfügen nicht übernommen. Bitte nur den Cookie-Wert erneut einfügen.")
             continue
         print(f"{name}: {len(value)} Zeichen übernommen.")
         return value
@@ -141,7 +144,8 @@ def _configure_umap_session(services) -> int:
     if config is None:
         raise UMapSyncError("Die uMap-Anbindung ist nicht konfiguriert oder deaktiviert")
     print(
-        "Cookie-Werte werden verdeckt eingegeben. Nach Enter wird nur die Zeichenanzahl angezeigt.\n"
+        "Unter Windows: Cookie-Wert kopieren und mit Strg+V einfügen; Sternchen bestätigen die Eingabe.\n"
+        "Nach Enter wird die Zeichenanzahl angezeigt. Auf anderen Systemen bleibt die Eingabe verdeckt.\n"
         "Kopiere jeweils den vollständigen Cookie-Wert aus dem Browser, nicht den Cookie-Namen."
     )
     session_id = _read_umap_cookie("sessionid")

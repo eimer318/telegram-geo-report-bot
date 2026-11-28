@@ -74,9 +74,11 @@ that browser session and run:
   --env-file .env.local umap session
 ```
 
-Paste each cookie value at its prompt and press Enter. The values stay hidden;
-after Enter, the command confirms the cookie name and number of characters
-received. Empty input is requested again. This confirms receipt, not validity:
+On Windows, copy a cookie value and press Ctrl+V at its prompt. Input is masked
+with asterisks; Ctrl+V explicitly reads clipboard text rather than being stored
+as a control character. On other systems, input stays hidden. Press Enter to
+confirm each value; the command reports its name and character count. Empty
+input or control characters are rejected. This confirms receipt, not validity:
 the login is checked afterwards, and only a successful check writes the
 encrypted session file. It never stores the cookies in the
 JSON configuration or shell history. A session can expire; in that case the

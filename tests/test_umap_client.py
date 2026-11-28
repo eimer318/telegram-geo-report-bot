@@ -128,15 +128,16 @@ class UMapSessionTests(unittest.TestCase):
             services = make_umap_services(Path(temporary))
             output = StringIO()
             with (
-                patch("getpass.getpass", side_effect=[
-                    "", "   ", "SESSION_SECRET", "", "CSRF_SECRET",
+                patch("telegram_geo_report_bot.__main__.read_secret", side_effect=[
+                    "", "   ", "\x16", "SESSION_SECRET", "", "CSRF_SECRET",
                 ]) as prompt,
                 patch("builtins.input", return_value=""),
                 patch("telegram_geo_report_bot.__main__.UMapClient") as client_class,
                 redirect_stdout(output),
             ):
                 self.assertEqual(0, _configure_umap_session(services))
-            self.assertEqual(5, prompt.call_count)
+            self.assertEqual(6, prompt.call_count)
+            self.assertIn("Einfügen nicht übernommen", output.getvalue())
             client_class.return_value.verify_login.assert_called_once_with()
             self.assertIn("Keine Eingabe für sessionid erkannt", output.getvalue())
             self.assertIn("Keine Eingabe für csrftoken erkannt", output.getvalue())
@@ -160,7 +161,7 @@ class UMapSessionTests(unittest.TestCase):
             before = path.read_bytes()
             output = StringIO()
             with (
-                patch("getpass.getpass", side_effect=["NEW_SESSION_SECRET", "NEW_CSRF_SECRET"]),
+                patch("telegram_geo_report_bot.__main__.read_secret", side_effect=["NEW_SESSION_SECRET", "NEW_CSRF_SECRET"]),
                 patch("builtins.input", return_value="Browser/1.0"),
                 patch("telegram_geo_report_bot.__main__.UMapClient") as client_class,
                 redirect_stdout(output),
@@ -179,7 +180,7 @@ class UMapSessionTests(unittest.TestCase):
     def test_interactive_configuration_verifies_before_saving(self):
         with tempfile.TemporaryDirectory() as temporary:
             services = make_umap_services(Path(temporary))
-            with patch("getpass.getpass", side_effect=["session", "csrf"]), patch(
+            with patch("telegram_geo_report_bot.__main__.read_secret", side_effect=["session", "csrf"]), patch(
                 "builtins.input", return_value="Browser/1.0"
             ), patch(
                 "telegram_geo_report_bot.__main__.UMapClient"
