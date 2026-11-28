@@ -1,6 +1,8 @@
 import base64
 import tempfile
 import unittest
+from copy import deepcopy
+from uuid import UUID
 from io import BytesIO
 from pathlib import Path
 
@@ -47,6 +49,48 @@ class UMapMergeTests(unittest.TestCase):
         self.assertFalse(second.summary.changed)
         self.assertEqual(1, second.summary.unchanged)
         self.assertEqual(first.layer, second.layer)
+
+    def test_compact_uuid_from_bot_remains_idempotent(self):
+        entry = report(id=UUID(report()["id"]).hex)
+        first = self.merge(layer(), [entry])
+        second = self.merge(first.layer, [entry])
+        self.assertFalse(second.summary.changed)
+        self.assertEqual(1, second.summary.unchanged)
+        self.assertEqual(0, second.summary.orphaned)
+        self.assertEqual(first.layer, second.layer)
+
+    def test_equivalent_uuid_spellings_match_without_duplicate_features(self):
+        canonical = "a2345678-abcd-4678-9234-567812345678"
+        compact = UUID(canonical).hex
+        for local_id, remote_id in [(compact, canonical), (canonical, compact),
+                                    (compact.upper(), canonical)]:
+            with self.subTest(local_id=local_id, remote_id=remote_id):
+                first = self.merge(layer(), [report(id=local_id)])
+                original_id = first.layer["features"][0]["id"]
+                first.layer["features"][0]["properties"]["source_entry_id"] = remote_id
+                result = self.merge(first.layer, [report(id=local_id)])
+                self.assertEqual(0, result.summary.added)
+                self.assertEqual(0, result.summary.orphaned)
+                self.assertEqual(1, len(result.layer["features"]))
+                self.assertEqual(original_id, result.layer["features"][0]["id"])
+                self.assertFalse(self.merge(result.layer, [report(id=local_id)]).summary.changed)
+
+    def test_rejected_compact_uuid_removes_existing_point(self):
+        entry = report(id=UUID(report()["id"]).hex)
+        first = self.merge(layer(), [entry])
+        result = self.merge(first.layer, [{**entry, "status": "rejected"}])
+        self.assertEqual(1, result.summary.removed)
+        self.assertEqual(0, result.summary.orphaned)
+        self.assertEqual([], result.layer["features"])
+
+    def test_duplicate_remote_uuid_aliases_are_rejected(self):
+        first = self.merge(layer(), [report()])
+        duplicate = deepcopy(first.layer["features"][0])
+        duplicate["id"] = "Zz999"
+        duplicate["properties"]["source_entry_id"] = UUID(report()["id"]).hex
+        first.layer["features"].append(duplicate)
+        with self.assertRaisesRegex(UMapLayerError, "Doppeltes verwaltetes"):
+            self.merge(first.layer, [report()])
 
     def test_status_change_removes_only_managed_feature(self):
         first = self.merge(layer(), [report()])

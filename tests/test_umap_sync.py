@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from telegram_geo_report_bot.handlers.user import _new_entry
+from telegram_geo_report_bot.umap.merge import merge_entries
 from telegram_geo_report_bot.umap.client import LayerSnapshot
 from telegram_geo_report_bot.umap.sync import UMapSyncError, synchronize
 
@@ -62,6 +64,38 @@ class UMapSyncTests(unittest.TestCase):
             backup = result.backup_file.read_bytes()
             self.assertNotIn(b"FeatureCollection", backup)
             self.assertIn(b"FeatureCollection", services.settings.cipher.decrypt(backup))
+
+    def test_real_bot_uuid_upload_verifies_and_does_not_upload_twice(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            services = make_umap_services(Path(temporary), allow_write=True)
+            draft = _new_entry({"lat": 52.5, "lon": 13.4, "address": {}}, "test-reporter")
+            self.assertEqual(32, len(draft["id"]))
+            services.entries.append(report(id=draft["id"]))
+            client = FakeClient(layer())
+            first = synchronize(services, client, apply=True)
+            second = synchronize(services, client, apply=True)
+            self.assertTrue(first.applied)
+            self.assertTrue(first.verified)
+            self.assertFalse(second.applied)
+            self.assertTrue(second.verified)
+            self.assertEqual(1, len(client.uploads))
+            self.assertEqual(1, len(client.current["features"]))
+
+    def test_already_uploaded_compact_uuid_needs_no_repair_upload(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            services = make_umap_services(Path(temporary), allow_write=True)
+            entry = report(id=report()["id"].replace("-", ""))
+            services.entries.append(entry)
+            existing = merge_entries(
+                layer(), [entry], services.settings.config,
+                services.settings.config.umap, lambda _: None,
+            ).layer
+            client = FakeClient(existing)
+            result = synchronize(services, client, apply=True)
+            self.assertFalse(result.applied)
+            self.assertTrue(result.verified)
+            self.assertEqual(1, result.summary.unchanged)
+            self.assertEqual([], client.uploads)
 
     def test_no_changes_skips_upload_and_backup(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -258,6 +258,7 @@ def merge_entries(layer, entries, bot_config, umap_config, photo_loader) -> Merg
         entry_id = str(properties.get("source_entry_id") or "")
         if not entry_id:
             raise UMapLayerError("Verwaltetes uMap-Feature ohne source_entry_id")
+        entry_id = _validate_uuid(entry_id)
         if entry_id in remote_ids:
             raise UMapLayerError(f"Doppeltes verwaltetes uMap-Feature: {entry_id}")
         remote_ids.add(entry_id)
@@ -271,7 +272,7 @@ def merge_entries(layer, entries, bot_config, umap_config, photo_loader) -> Merg
         if properties.get("source") != umap_config.source_id:
             output["features"].append(deepcopy(feature))
             continue
-        entry_id = str(properties.get("source_entry_id"))
+        entry_id = _validate_uuid(properties["source_entry_id"])
         entry = local.get(entry_id)
         if entry is None:
             output["features"].append(deepcopy(feature))
