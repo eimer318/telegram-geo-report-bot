@@ -50,12 +50,13 @@ approval, so enable this only when that publication policy is intended.
 
 ## 2. Configure local paths and write protection
 
-Add these values to the private environment file:
+Check these values in the private environment file copied from `.env.example`.
+They are already present in the template; leave write access disabled initially:
 
 ```dotenv
 UMAP_ALLOW_WRITE=false
-UMAP_SESSION_FILE=.local/data/umap_session.enc
-UMAP_BACKUP_DIR=.local/data/umap_backups
+UMAP_SESSION_FILE=data/umap_session.enc
+UMAP_BACKUP_DIR=data/umap_backups
 UMAP_USER_AGENT=TelegramGeoReportBot-uMap/1.0
 ```
 

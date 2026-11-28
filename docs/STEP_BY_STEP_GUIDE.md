@@ -65,8 +65,8 @@ descriptive Nominatim user agent:
 BOT_TOKEN=YOUR_TEST_BOT_TOKEN
 ENCRYPTION_KEY=YOUR_NEW_FERNET_KEY
 BOT_CONFIG_FILE=config/bot.local.json
-BOT_DATA_DIR=.local/data
-BOT_PHOTO_DIR=.local/photos
+BOT_DATA_DIR=data
+BOT_PHOTO_DIR=photos
 NOMINATIM_USER_AGENT=TelegramGeoReportBot/1.0
 NOMINATIM_SEARCH_URL=https://nominatim.openstreetmap.org/search
 
@@ -84,8 +84,8 @@ Before deployment, review the selected provider's usage policy. The public OSMF
 service has strict capacity, identification, caching, and attribution rules:
 https://operations.osmfoundation.org/policies/nominatim/
 
-The files `.env.local`, `config/bot.local.json`, and the `.local/` directory are
-ignored by Git. Confirm that they remain untracked before every commit.
+The files `.env.local` and `config/bot.local.json`, and the runtime directories
+`data/` and `photos/`, are ignored by Git. Confirm that they remain untracked before every commit.
 
 ## 4. Configure text, categories, and geographic scope
 
@@ -191,7 +191,7 @@ the bot again:
 ```
 
 Administrator identifiers are hashed and stored in the encrypted
-`.local/data/admins.enc` file. They do not belong in configuration or Git.
+`data/admins.enc` file. They do not belong in configuration or Git.
 
 If selections unexpectedly expire or the bot jumps to the main menu, first
 check that no second process, terminal, computer, or server is polling with the
@@ -243,7 +243,7 @@ Confirm that:
   photo file names are absent;
 - `has_photo` is only a Boolean indicator.
 
-Do not edit either export manually. The encrypted `.local/data/entries.enc` file
+Do not edit either export manually. The encrypted `data/entries.enc` file
 is authoritative, and the export command regenerates both derived files.
 
 ## 8. Run automated checks
@@ -271,7 +271,8 @@ git pull
 ```
 
 Reinstalling is important after dependency or package metadata changes. Existing
-`.env.local`, `config/bot.local.json`, and `.local/` data remain local and are
+`.env.local`, `config/bot.local.json`, and runtime data in `data/` and `photos/`
+remain local and are
 not replaced by `git pull`.
 
 ## Optional uMap synchronization
