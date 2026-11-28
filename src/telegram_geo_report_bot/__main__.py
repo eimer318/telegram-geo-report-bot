@@ -126,12 +126,26 @@ def _umap_summary(result) -> str:
     )
 
 
+def _read_umap_cookie(name: str) -> str:
+    while True:
+        value = getpass.getpass(f"uMap-Cookie {name}: ").strip()
+        if not value:
+            print(f"Keine Eingabe für {name} erkannt. Bitte erneut einfügen und Enter drücken.")
+            continue
+        print(f"{name}: {len(value)} Zeichen übernommen.")
+        return value
+
+
 def _configure_umap_session(services) -> int:
     config = services.settings.config.umap
     if config is None:
         raise UMapSyncError("Die uMap-Anbindung ist nicht konfiguriert oder deaktiviert")
-    session_id = getpass.getpass("uMap-Cookie sessionid: ").strip()
-    csrf_token = getpass.getpass("uMap-Cookie csrftoken: ").strip()
+    print(
+        "Cookie-Werte werden verdeckt eingegeben. Nach Enter wird nur die Zeichenanzahl angezeigt.\n"
+        "Kopiere jeweils den vollständigen Cookie-Wert aus dem Browser, nicht den Cookie-Namen."
+    )
+    session_id = _read_umap_cookie("sessionid")
+    csrf_token = _read_umap_cookie("csrftoken")
     user_agent = input(
         f"Browser-User-Agent [{services.settings.umap_user_agent}]: "
     ).strip() or services.settings.umap_user_agent
@@ -141,6 +155,7 @@ def _configure_umap_session(services) -> int:
         credentials,
         user_agent=services.settings.umap_user_agent,
     )
+    print("Cookie-Werte übernommen; Anmeldung bei uMap wird geprüft ...")
     client.verify_login()
     save_session(
         services.settings.paths.umap_session_file,

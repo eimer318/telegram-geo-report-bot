@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import requests
@@ -120,6 +122,59 @@ class UMapSessionTests(unittest.TestCase):
             path.write_bytes(b"corrupt")
             with self.assertRaises(UMapSessionError):
                 load_session(path, cipher)
+
+    def test_cookie_input_retries_empty_values_and_reports_only_lengths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            services = make_umap_services(Path(temporary))
+            output = StringIO()
+            with (
+                patch("getpass.getpass", side_effect=[
+                    "", "   ", "SESSION_SECRET", "", "CSRF_SECRET",
+                ]) as prompt,
+                patch("builtins.input", return_value=""),
+                patch("telegram_geo_report_bot.__main__.UMapClient") as client_class,
+                redirect_stdout(output),
+            ):
+                self.assertEqual(0, _configure_umap_session(services))
+            self.assertEqual(5, prompt.call_count)
+            client_class.return_value.verify_login.assert_called_once_with()
+            self.assertIn("Keine Eingabe für sessionid erkannt", output.getvalue())
+            self.assertIn("Keine Eingabe für csrftoken erkannt", output.getvalue())
+            self.assertIn("sessionid: 14 Zeichen übernommen.", output.getvalue())
+            self.assertIn("csrftoken: 11 Zeichen übernommen.", output.getvalue())
+            self.assertNotIn("SESSION_SECRET", output.getvalue())
+            self.assertNotIn("CSRF_SECRET", output.getvalue())
+            credentials = load_session(
+                services.settings.paths.umap_session_file, services.settings.cipher,
+            )
+            self.assertEqual("SESSION_SECRET", credentials.session_id)
+            self.assertEqual("CSRF_SECRET", credentials.csrf_token)
+
+    def test_rejected_login_keeps_previous_session_and_does_not_print_cookies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            services = make_umap_services(Path(temporary))
+            path = services.settings.paths.umap_session_file
+            save_session(path, services.settings.cipher, UMapCredentials(
+                "PREVIOUS_SESSION", "PREVIOUS_CSRF", "Browser/1.0",
+            ))
+            before = path.read_bytes()
+            output = StringIO()
+            with (
+                patch("getpass.getpass", side_effect=["NEW_SESSION_SECRET", "NEW_CSRF_SECRET"]),
+                patch("builtins.input", return_value="Browser/1.0"),
+                patch("telegram_geo_report_bot.__main__.UMapClient") as client_class,
+                redirect_stdout(output),
+            ):
+                client_class.return_value.verify_login.side_effect = UMapAuthenticationError(
+                    "Die uMap-Sitzung ist nicht mehr gültig"
+                )
+                with self.assertRaises(UMapAuthenticationError):
+                    _configure_umap_session(services)
+            self.assertEqual(before, path.read_bytes())
+            self.assertIn("Anmeldung bei uMap wird geprüft", output.getvalue())
+            self.assertNotIn("NEW_SESSION_SECRET", output.getvalue())
+            self.assertNotIn("NEW_CSRF_SECRET", output.getvalue())
+            self.assertNotIn("erfolgreich geprüft", output.getvalue())
 
     def test_interactive_configuration_verifies_before_saving(self):
         with tempfile.TemporaryDirectory() as temporary:

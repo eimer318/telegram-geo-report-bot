@@ -74,8 +74,11 @@ that browser session and run:
   --env-file .env.local umap session
 ```
 
-The command prompts without echoing the cookie values, verifies the login, and
-only then writes the encrypted session file. It never stores the cookies in the
+Paste each cookie value at its prompt and press Enter. The values stay hidden;
+after Enter, the command confirms the cookie name and number of characters
+received. Empty input is requested again. This confirms receipt, not validity:
+the login is checked afterwards, and only a successful check writes the
+encrypted session file. It never stores the cookies in the
 JSON configuration or shell history. A session can expire; in that case the
 check and synchronization commands stop safely until the session is replaced.
 
