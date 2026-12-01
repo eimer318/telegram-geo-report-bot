@@ -13,7 +13,8 @@ submissions, and exporting approved records as JSON and GeoJSON.
 - automatic validation of nearby reports from different pseudonymous reporters;
 - privacy-conscious JSON and GeoJSON exports of approved reports;
 - optional, resumable Telegram channel digests;
-- optional, idempotent uMap synchronization with a safe dry-run default;
+- optional, idempotent uMap synchronization with a safe dry-run default
+  and manual admin updates;
 - configurable categories, text, limits, and geographic search scope.
 
 ## Quick start

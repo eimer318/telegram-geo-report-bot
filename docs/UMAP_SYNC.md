@@ -124,6 +124,16 @@ download and merge verification. A timeout during upload reports an unknown
 server state and is never retried blindly; rerun the command to start with a
 fresh download.
 
+### Manual update from Telegram
+
+When uMap is configured, administrators can use **Admin area → 🗺️ Karte aktualisieren**.
+The button requires `UMAP_ALLOW_WRITE=true` and an authenticated uMap session.
+It runs the same synchronization as `umap sync --apply`, including encrypted
+backup, conflict protection, and verification after upload. The bot shows the
+result and counts of new, changed, removed, and unchanged points. A map that is
+already current is reported without another upload. Repeated clicks cannot
+start overlapping updates; the same operation lock also covers CLI and timer runs.
+
 ## 6. Linux systemd timer
 
 The example units are in `deploy/systemd/`. Review and adapt their user,

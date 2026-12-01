@@ -1,4 +1,4 @@
-"""Administrator review, status management, and manual channel publishing."""
+"""Administrator review, status management, and manual output updates."""
 
 from __future__ import annotations
 
@@ -9,8 +9,12 @@ from telegram import InlineKeyboardButton
 
 from ..admins import AdminStoreError
 from ..channel_publish import ChannelError, TelegramChannelClient, preview, publish
-from ..entries import EntrySecurityError
+from ..entries import EntryError, EntrySecurityError
 from ..exports import publication_blocked
+from ..operation_lock import OperationLockedError
+from ..umap.client import UMapError
+from ..umap.session_store import UMapSessionError
+from ..umap.sync import UMapSyncError, synchronize
 from .common import format_admin_entry, get_services, replace_admin_card
 
 
@@ -99,6 +103,10 @@ async def show_dashboard(update, context) -> None:
         [InlineKeyboardButton("✅ Neue Meldungen prüfen", callback_data="admin:review")],
         [InlineKeyboardButton("🗑️ Abgelehnte Meldungen löschen", callback_data="admin:delete")],
     ]
+    if services.settings.config.umap is not None:
+        keyboard.append(
+            [InlineKeyboardButton("🗺️ Karte aktualisieren", callback_data="admin:umap")]
+        )
     if services.settings.channel_id:
         keyboard.append(
             [InlineKeyboardButton("📣 Kanal-Post veröffentlichen", callback_data="admin:channel")]
@@ -113,6 +121,44 @@ async def show_dashboard(update, context) -> None:
         [InlineKeyboardButton("⬅️ Hauptmenü", callback_data="main:back")]
     )
     await _show_card(update, context, "\n".join(lines), keyboard)
+
+
+async def _update_map(update, context, services) -> None:
+    back = [[InlineKeyboardButton("⬅️ Adminbereich", callback_data="admin:dashboard")]]
+    if services.settings.config.umap is None:
+        await _show_card(update, context, "Die Kartenanbindung ist nicht eingerichtet.", back)
+        return
+    if not services.settings.umap_write_enabled:
+        await _show_card(update, context, "🔒 Die Schreibfreigabe für die Karte ist ausgeschaltet.", back)
+        return
+    lock = context.application.bot_data.setdefault("umap_ui_lock", asyncio.Lock())
+    if lock.locked():
+        await _show_card(update, context, "Die Kartenaktualisierung läuft bereits.", back)
+        return
+    async with lock:
+        await _show_card(update, context, "🗺️ Die Karte wird aktualisiert …", [])
+        try:
+            result = await asyncio.to_thread(synchronize, services, apply=True)
+        except (
+            UMapError, UMapSyncError, UMapSessionError, OperationLockedError,
+            EntryError, ValueError, OSError,
+        ) as exc:
+            await _show_card(update, context, f"⚠️ Karte konnte nicht aktualisiert werden: {exc}", back)
+            return
+        if not result.verified:
+            await _show_card(update, context, "⚠️ Die Kartenaktualisierung wurde nicht bestätigt.", back)
+            return
+        title = (
+            "✅ Karte aktualisiert und geprüft."
+            if result.applied else "✅ Die Karte ist bereits aktuell."
+        )
+        summary = result.summary
+        await _show_card(
+            update, context,
+            f"{title}\n\nNeu: {summary.added}\nGeändert: {summary.updated}"
+            f"\nEntfernt: {summary.removed}\nUnverändert: {summary.unchanged}",
+            back,
+        )
 
 
 def _start_review(context, services):
@@ -592,6 +638,8 @@ async def handle_admin_callback(update, context) -> None:
             f"Gelöscht: {len(removed)} Meldungen und {deleted_photos} Fotos.",
             [[InlineKeyboardButton("⬅️ Adminbereich", callback_data="admin:dashboard")]],
         )
+    elif data == "admin:umap":
+        await _update_map(update, context, services)
     elif data == "admin:channel":
         try:
             digest = await asyncio.to_thread(
